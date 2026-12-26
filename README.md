@@ -17,5 +17,5 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/languages-dark.svg">
-  <img alt="Languages across public repositories" src="assets/languages-light.svg" width="100%">
+  <img alt="Languages across my repositories" src="assets/languages-light.svg" width="100%">
 </picture>

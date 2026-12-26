@@ -85,10 +85,13 @@ async function fetchData() {
             weeks { contributionDays { date contributionCount } }
           }
         }
-        repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
+        publicRepositories: repositories(ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
           totalCount
+        }
+        # Private repos only come back when the token can read them.
+        repositories(first: 100, ownerAffiliations: OWNER, isFork: false) {
           nodes {
-            name
+            isPrivate
             languages(first: 20) { edges { size node { name } } }
           }
         }
@@ -194,7 +197,7 @@ function summarizeStats(user, allTime) {
         figures: [
           ["Contributions", fmt(allTime.contributions)],
           ["Commits", fmt(allTime.commits)],
-          ["Public repos", fmt(user.repositories.totalCount)],
+          ["Public repos", fmt(user.publicRepositories.totalCount)],
         ],
       },
       {
@@ -312,7 +315,7 @@ function niceStep(max) {
   return Math.max(1, nice * pow);
 }
 
-function languagesSvg(langs, t) {
+function languagesSvg(langs, title, t) {
   const pad = 28;
   const cols = 2;
   const rows = Math.ceil(langs.length / cols);
@@ -343,10 +346,10 @@ function languagesSvg(langs, t) {
     .join("");
 
   const body = `
-<text x="${pad}" y="${pad + 12}" font-size="12" fill="${t.muted}">Languages across public repositories</text>
+<text x="${pad}" y="${pad + 12}" font-size="12" fill="${t.muted}">${esc(title)}</text>
 ${rowsSvg}`;
 
-  return card(height, body, "Languages across public repositories", t);
+  return card(height, body, title, t);
 }
 
 function statsSvg(stats, t) {
@@ -447,6 +450,9 @@ ${items}`;
 const user = await fetchData();
 const stats = summarizeCalendar(user.contributionsCollection.contributionCalendar);
 const langs = summarizeLanguages(user.repositories.nodes);
+// Only claim "all" when the token could actually see private repos.
+const langScope = user.repositories.nodes.some((r) => r.isPrivate) ? "all" : "public";
+const langTitle = `Languages across ${langScope} repositories`;
 const allTime = await fetchAllTime(user.contributionsCollection.contributionYears);
 const ghStats = summarizeStats(user, allTime);
 const schools = await Promise.all(
@@ -459,7 +465,7 @@ const schools = await Promise.all(
 await mkdir(OUT, { recursive: true });
 for (const [mode, theme] of Object.entries(THEMES)) {
   await writeFile(new URL(`activity-${mode}.svg`, OUT), activitySvg(stats, theme));
-  await writeFile(new URL(`languages-${mode}.svg`, OUT), languagesSvg(langs, theme));
+  await writeFile(new URL(`languages-${mode}.svg`, OUT), languagesSvg(langs, langTitle, theme));
   await writeFile(new URL(`stats-${mode}.svg`, OUT), statsSvg(ghStats, theme));
   await writeFile(new URL(`education-${mode}.svg`, OUT), educationSvg(schools, theme));
 }
