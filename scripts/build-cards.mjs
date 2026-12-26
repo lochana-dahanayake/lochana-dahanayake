@@ -175,8 +175,8 @@ function summarizeLanguages(repos) {
     .map(([name, share]) => ({ name, value: share / repoCount }))
     .sort((a, b) => b.value - a.value);
 
-  const top = sorted.slice(0, 5);
-  const rest = sorted.slice(5).reduce((sum, l) => sum + l.value, 0);
+  const top = sorted.slice(0, 6);
+  const rest = sorted.slice(6).reduce((sum, l) => sum + l.value, 0);
   if (rest > 0.005) top.push({ name: "Other", value: rest });
   return top;
 }
