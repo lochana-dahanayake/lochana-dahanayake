@@ -76,10 +76,6 @@ async function fetchData() {
           totalPullRequestContributions
           totalIssueContributions
           totalRepositoriesWithContributedCommits
-          commitContributionsByRepository(maxRepositories: 20) {
-            repository { name isPrivate owner { login } }
-            contributions { totalCount }
-          }
           contributionCalendar {
             totalContributions
             weeks { contributionDays { date contributionCount } }
@@ -183,13 +179,6 @@ function summarizeLanguages(repos) {
 
 function summarizeStats(user, allTime) {
   const c = user.contributionsCollection;
-  const topRepos = c.commitContributionsByRepository
-    .filter((r) => !r.repository.isPrivate)
-    .slice(0, 5)
-    .map((r) => ({
-      name: r.repository.owner.login === LOGIN ? r.repository.name : `${r.repository.owner.login}/${r.repository.name}`,
-      value: r.contributions.totalCount,
-    }));
   return {
     groups: [
       {
@@ -209,7 +198,6 @@ function summarizeStats(user, allTime) {
         ],
       },
     ],
-    topRepos,
   };
 }
 
@@ -354,64 +342,34 @@ ${rowsSvg}`;
 
 function statsSvg(stats, t) {
   const pad = 28;
-  const groupH = 94;
   const top = pad + 12;
-  const height = top + stats.groups.length * groupH + pad - 18;
+  const height = 124;
 
-  // Left half: figures grouped by time span, three to a row.
-  const half = (WIDTH - pad * 2 - 48) / 2;
+  // Figures grouped by time span, side by side, three to a group.
+  const gap = 48;
+  const half = (WIDTH - pad * 2 - gap) / 2;
   const colW = half / 3;
-  const figures = stats.groups
+  const body = stats.groups
     .map((g, gi) => {
-      const y = top + gi * groupH;
+      const gx = pad + gi * (half + gap);
       const items = g.figures
         .map(([label, value], i) => {
-          const x = pad + i * colW;
+          const x = (gx + i * colW).toFixed(1);
           return `
-<text x="${x}" y="${y + 24}" font-size="12" fill="${t.muted}">${esc(label)}</text>
-<text x="${x}" y="${y + 50}" font-size="20" font-weight="600" fill="${t.text}">${esc(value)}</text>`;
+<text x="${x}" y="${top + 24}" font-size="12" fill="${t.muted}">${esc(label)}</text>
+<text x="${x}" y="${top + 50}" font-size="20" font-weight="600" fill="${t.text}">${esc(value)}</text>`;
         })
         .join("");
       // The all-time group sits on a lightly tinted panel so it reads first.
       const panel =
         gi === 0
-          ? `<rect x="${pad - 14}" y="${y - 20}" width="${half + 24}" height="84" rx="8" fill="${t.accent}" fill-opacity="0.08" stroke="${t.accent}" stroke-opacity="0.35"/>`
+          ? `<rect x="${gx - 14}" y="${top - 20}" width="${half + 24}" height="84" rx="8" fill="${t.accent}" fill-opacity="0.08" stroke="${t.accent}" stroke-opacity="0.35"/>`
           : "";
       return `
 ${panel}
-<text x="${pad}" y="${y}" font-size="12" font-weight="600" fill="${t.text}">${esc(g.title)}</text>${items}`;
+<text x="${gx}" y="${top}" font-size="12" font-weight="600" fill="${t.text}">${esc(g.title)}</text>${items}`;
     })
     .join("");
-
-  // Right half: most active repositories by commits.
-  const rx = pad + half + 48;
-  const nameW = 190;
-  const countW = 36;
-  const trackW = half - nameW - countW;
-  const max = Math.max(1, ...stats.topRepos.map((r) => r.value));
-  const listTop = top + 28;
-  const listGap = (height - pad - 4 - listTop) / Math.max(1, stats.topRepos.length - 1);
-  const repos = stats.topRepos
-    .map((r, i) => {
-      const y = listTop + i * listGap;
-      const w = Math.max(3, (r.value / max) * trackW);
-      const name = r.name.length > 26 ? r.name.slice(0, 25) + "…" : r.name;
-      return `
-<text x="${rx}" y="${y + 4}" font-size="13" fill="${t.text}">${esc(name)}</text>
-<rect x="${rx + nameW}" y="${y - 3}" width="${trackW.toFixed(1)}" height="6" rx="3" fill="${t.track}"/>
-<rect x="${rx + nameW}" y="${y - 3}" width="${w.toFixed(1)}" height="6" rx="3" fill="${t.accent}"/>
-<text x="${rx + half}" y="${y + 4}" font-size="12" fill="${t.muted}" text-anchor="end">${fmt(r.value)}</text>`;
-    })
-    .join("");
-
-  const divider = `<line x1="${pad + half + 24}" x2="${pad + half + 24}" y1="${pad}" y2="${height - pad}" stroke="${t.grid}"/>`;
-
-  const body = `
-<text x="${rx}" y="${top}" font-size="12" font-weight="600" fill="${t.text}">Most active repositories</text>
-<text x="${rx + half}" y="${top}" font-size="12" fill="${t.muted}" text-anchor="end">commits, last 12 months</text>
-${divider}
-${figures}
-${repos}`;
 
   return card(height, body, "GitHub stats", t);
 }
